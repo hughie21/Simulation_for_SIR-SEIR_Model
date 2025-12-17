@@ -65,29 +65,37 @@ parameters <- function(alpha, beta) {
 #' @examples
 #' initial_values <- initial(N = 1000, I0 = 10, R
 simulate_sir <- function(initial_values, times, params) {
-  S <- numeric(length(times)) # Susceptible
-  I <- numeric(length(times)) # Infected
-  R <- numeric(length(times)) # Recovered
-  
-  S[1] <- initial_values$S
-  I[1] <- initial_values$I
-  R[1] <- initial_values$R
-  
-  N <- S[1] + I[1] + R[1] # Total population
+    S <- numeric(length(times)) # Susceptible
+    I <- numeric(length(times)) # Infected
+    R <- numeric(length(times)) # Recovered
 
-  alpha <- params[["alpha"]] # Transmission rate
-  beta  <- params[["beta"]] # Recovery rate
+    S[1] <- initial_values$S
+    I[1] <- initial_values$I
+    R[1] <- initial_values$R
 
-  set.seed(123)
+    N <- S[1] + I[1] + R[1] # Total population
+
+    alpha <- params[["alpha"]] # Transmission rate
+    beta  <- params[["beta"]] # Recovery rate
+    R0 <- (alpha * N) / beta
+
+    set.seed(123)
   
-  for (t in 2:length(times)) {
-    dS <- rbinom(1, S[t-1], 1 - exp(-alpha * I[t-1] / N)) # New infections
-    dR <- rbinom(1, I[t-1], 1 - exp(-beta)) # New recoveries
-    
-    S[t] <- S[t-1] - dS
-    R[t] <- R[t-1] + dR
-    I[t] <- N - S[t] - R[t]
-  }
+    for (t in 2:length(times)) {
+        dS <- rbinom(1, S[t-1], 1 - exp(-alpha * I[t-1] / N)) # New infections
+        dR <- rbinom(1, I[t-1], 1 - exp(-beta)) # New recoveries
+
+        S[t] <- S[t-1] - dS
+        R[t] <- R[t-1] + dR
+        I[t] <- N - S[t] - R[t]
+    }
   
-  return(data.frame(time = times, S = S, I = I, R = R))
+    peak_infected <- max(I)
+    final_removed <- tail(R, 1)
+    return(list(
+        sim_data = data.frame(time = times, S = S, I = I, R = R),
+        R0 = R0,
+        peak_infected = peak_infected,
+        final_removed = final_removed
+    ))
 }
