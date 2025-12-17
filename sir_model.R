@@ -1,0 +1,93 @@
+# SIR Model Simulation
+# This script simulates the spread of an infectious disease using the SIR model.
+# Basic symbols:
+# N: Total population
+# S: Number of susceptible individuals
+# I: Number of infected individuals
+# R: Number of recovered individuals
+# alpha: Transmission rate
+# beta: Recovery rate
+
+
+#' @title Initial Values for SIR Model
+#' @description This function sets the initial values for the SIR model.
+#' 
+#' @param N Total population
+#' @param I0 Initial number of infected individuals
+#' @param R0 Initial number of recovered individuals
+#' 
+#' @return A list containing initial values of S, I, and R
+#' @export
+#' 
+#' @examples
+#' initial_values <- initial(N = 1000, I0 = 10, R0 = 0)
+initial <- function(N, I0=1, R0=0) {
+  S0 <- N - I0 - R0
+  return(list(S = S0, I = I0, R = R0))
+}
+
+#' @title Time Values for SIR Model
+#' @description This function generates a sequence of time values for the simulation.
+#' 
+#' @param days Number of days to simulate
+#' @return A vector of time values
+#' @export
+#' 
+#' @examples
+#' times <- time_values(days = 160)
+time_values <- function(days) {
+  return(seq(0, days, by = 1))
+}
+
+#' @title Parameters for SIR Model
+#' @description This function sets the parameters for the SIR model.
+#' 
+#' @param alpha Transmission rate
+#' @param beta Recovery rate
+#' 
+#' @return A list containing parameters alpha and beta
+#' @export 
+#' @examples
+#' params <- parameters(alpha = 0.3, beta = 0.1)
+parameters <- function(alpha, beta) {
+  return(list(alpha = alpha, beta = beta))
+}
+
+#' @title Simulate SIR Model
+#' @description This function simulates the SIR model over the specified time period.
+#' @param initial_values A list containing initial values of S, I, and R \code{initial()}
+#' @param times A vector of time values \code{time_values()}
+#' @param params A list containing parameters alpha and beta \code{parameters()}
+#' 
+#' @return A data frame with columns time, S, I, and R
+#' 
+#' @export
+#' @examples
+#' initial_values <- initial(N = 1000, I0 = 10, R
+simulate_sir <- function(initial_values, times, params) {
+  S <- numeric(length(times)) # Susceptible
+  I <- numeric(length(times)) # Infected
+  R <- numeric(length(times)) # Recovered
+  
+  S[1] <- initial_values$S
+  I[1] <- initial_values$I
+  R[1] <- initial_values$R
+  
+  N <- S[1] + I[1] + R[1] # Total population
+
+  alpha <- params[["alpha"]] # Transmission rate
+  beta  <- params[["beta"]] # Recovery rate
+
+  set.seed(123)
+  
+  for (t in 2:length(times)) {
+    dS <- rbinom(1, S[t-1], 1 - exp(-alpha * I[t-1] / N)) # New infections
+    dR <- rbinom(1, I[t-1], 1 - exp(-beta)) # New recoveries
+    
+    S[t] <- S[t-1] - dS
+    R[t] <- R[t-1] + dR
+    I[t] <- N - S[t] - R[t]
+  }
+  
+  return(data.frame(time = times, S = S, I = I, R = R))
+}
