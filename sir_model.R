@@ -20,8 +20,8 @@
 #' @export
 #' 
 #' @examples
-#' initial_values <- initial(N = 1000, I0 = 10, R0 = 0)
-initial <- function(N, I0=1, R0=0) {
+#' initial_values <- initial_sir(N = 1000, I0 = 10, R0 = 0)
+initial_sir <- function(N, I0=1, R0=0) {
   S0 <- N - I0 - R0
   return(list(S = S0, I = I0, R = R0))
 }
@@ -48,16 +48,16 @@ time_values <- function(days) {
 #' @return A list containing parameters alpha and beta
 #' @export 
 #' @examples
-#' params <- parameters(alpha = 0.3, beta = 0.1)
-parameters <- function(alpha, beta) {
+#' params <- parameters_sir(alpha = 0.3, beta = 0.1)
+parameters_sir <- function(alpha, beta) {
   return(list(alpha = alpha, beta = beta))
 }
 
 #' @title Simulate SIR Model
 #' @description This function simulates the SIR model over the specified time period.
-#' @param initial_values A list containing initial values of S, I, and R \code{initial()}
+#' @param initial_values A list containing initial values of S, I, and R \code{initial_sir()}
 #' @param times A vector of time values \code{time_values()}
-#' @param params A list containing parameters alpha and beta \code{parameters()}
+#' @param params A list containing parameters alpha and beta \code{parameters_sir()}
 #' 
 #' @return A data frame with columns time, S, I, and R
 #' 
@@ -77,7 +77,7 @@ simulate_sir <- function(initial_values, times, params) {
 
     alpha <- params[["alpha"]] # Transmission rate
     beta  <- params[["beta"]] # Recovery rate
-    R0 <- (alpha * N) / beta
+    R0 <- alpha / beta
 
     set.seed(123)
   

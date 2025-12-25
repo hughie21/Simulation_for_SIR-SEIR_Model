@@ -44,9 +44,9 @@ ui <- fluidPage(
 # --- Server ---
 server <- function(input, output) {
   sir_task <- ExtendedTask$new(function(num, num_infected, num_recovered, days, alpha, beta) {
-    initial_values <- initial(N = num, I0 = num_infected, R0 = num_recovered)
+    initial_values <- initial_sir(N = num, I0 = num_infected, R0 = num_recovered)
     times <- time_values(days = days)
-    params <- parameters(alpha = alpha, beta = beta)
+    params <- parameters_sir(alpha = alpha, beta = beta)
     sir_result <- simulate_sir(initial_values, times, params)
 
     df_long <- pivot_longer(sir_result$sim_data, cols = c(S, I, R),
@@ -92,7 +92,7 @@ server <- function(input, output) {
     output$sir_table <- renderTable({
         data.frame(
         Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed"),
-        Value = c(round(res()$R0, 2), res()$peak_infected, res()$final_removed)
+        Value = c(res()$R0, res()$peak_infected, res()$final_removed)
         )
     })
 }
