@@ -1,0 +1,9 @@
+## Required packages
+```R
+install.package("shiny")
+install.package("ggplot2")
+install.package("gganimate")
+install.package("gifski")
+install.package("tidyr")
+install.package("av")
+```

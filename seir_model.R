@@ -103,8 +103,3 @@ simulate_seir <- function(initial_values, times, params) {
     sim_data <- data.frame(time = times, S = S, E = E, I = I, R = R)
     return(list(sim_data = sim_data, R0 = R0, peak_infected = peak_infected, final_removed = final_removed))
 }
-
-inited <- initial_seir(N = 1000, E0 = 0, I0 = 10, R0 = 0)
-times <- time_values(days = 360)
-params <- parameters_seir(alpha = 0.5, beta = 1/7, sigma = 0.2)
-print(simulate_seir(inited, times, params))
