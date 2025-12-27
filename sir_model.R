@@ -77,25 +77,34 @@ simulate_sir <- function(initial_values, times, params) {
 
     alpha <- params[["alpha"]] # Transmission rate
     beta  <- params[["beta"]] # Recovery rate
-    R0 <- alpha / beta
+    R0 <- (N * alpha) / beta
 
-    set.seed(123)
+    # set.seed(123)
   
     for (t in 2:length(times)) {
-        dS <- rbinom(1, S[t-1], 1 - exp(-alpha * I[t-1] / N)) # New infections
-        dR <- rbinom(1, I[t-1], 1 - exp(-beta)) # New recoveries
+        prob_infection <- 1 - (1 - alpha) ^ I[t-1]
 
-        S[t] <- S[t-1] - dS
-        R[t] <- R[t-1] + dR
+        new_infections <- rbinom(1, S[t-1], prob_infection)
+        new_recoveries <- rbinom(1, I[t-1], beta)
+
+        S[t] <- S[t-1] - new_infections
+        R[t] <- R[t-1] + new_recoveries
         I[t] <- N - S[t] - R[t]
+
+        if(I[t] < 0) I[t] <- 0
     }
   
     peak_infected <- max(I)
     final_removed <- tail(R, 1)
+    duration <- which(I == 0)[1] - 1
+    if (is.na(duration)) {
+        duration <- length(times) - 1
+    }
     return(list(
         sim_data = data.frame(time = times, S = S, I = I, R = R),
         R0 = R0,
         peak_infected = peak_infected,
-        final_removed = final_removed
+        final_removed = final_removed,
+        duration = duration
     ))
 }

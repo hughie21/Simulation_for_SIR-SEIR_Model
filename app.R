@@ -173,7 +173,8 @@ sir_task <- ExtendedTask$new(function(num, num_infected, num_recovered, days, al
       video_src = v.name, 
       R0 = sir_result$R0, 
       peak_infected = sir_result$peak_infected, 
-      final_removed = sir_result$final_removed
+      final_removed = sir_result$final_removed,
+      duration = sir_result$duration
   ))
 })
 
@@ -203,7 +204,8 @@ seir_task <- ExtendedTask$new(function(num, num_infected, num_recovered, days, a
       video_src = v.name, 
       R0 = seir_result$R0, 
       peak_infected = seir_result$peak_infected, 
-      final_removed = seir_result$final_removed
+      final_removed = seir_result$final_removed,
+      duration = seir_result$duration
   ))
 })
 
@@ -354,7 +356,8 @@ seir_agent_s_task <- ExtendedTask$new(function(
       video_2_src = v2.name,
       R0 = sim_result$R0,
       peak_infected = sim_result$peak_infected,
-      final_removed = sim_result$final_removed
+      final_removed = sim_result$final_removed,
+      duration = sim_result$duration
   ))
 })
 
@@ -500,7 +503,8 @@ seir_agent_m_task <- ExtendedTask$new(function(
       video_2_src = v2.name,
       R0 = sim_result$R0,
       peak_infected = sim_result$peak_infected,
-      final_removed = sim_result$final_removed
+      final_removed = sim_result$final_removed,
+      duration = sim_result$duration
   ))
 })
 
@@ -595,8 +599,8 @@ server <- function(input, output) {
 
   output$sir_table <- renderTable({
       data.frame(
-      Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed"),
-      Value = c(sir_res()$R0, sir_res()$peak_infected, sir_res()$final_removed)
+      Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed", "Epidemic Duration (days)"),
+      Value = c(sir_res()$R0, sir_res()$peak_infected, sir_res()$final_removed, sir_res()$duration)
       )
   })
 
@@ -609,8 +613,8 @@ server <- function(input, output) {
 
   output$seir_table <- renderTable({
       data.frame(
-      Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed"),
-      Value = c(seir_res()$R0, seir_res()$peak_infected, seir_res()$final_removed)
+      Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed", "Epidemic Duration (days)"),
+      Value = c(seir_res()$R0, seir_res()$peak_infected, seir_res()$final_removed, seir_res()$duration)
       )
   })
 
@@ -630,8 +634,8 @@ server <- function(input, output) {
 
   output$agent_seir_s_table <- renderTable({
       data.frame(
-      Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed"),
-      Value = c(seir_agent_s_res()$R0, seir_agent_s_res()$peak_infected, seir_agent_s_res()$final_removed)
+      Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed", "Epidemic Duration (days)"),
+      Value = c(seir_agent_s_res()$R0, seir_agent_s_res()$peak_infected, seir_agent_s_res()$final_removed, seir_agent_s_res()$duration)
       )
   })
 
@@ -651,8 +655,8 @@ server <- function(input, output) {
 
   output$agent_seir_m_table <- renderTable({
       data.frame(
-      Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed"),
-      Value = c(seir_agent_m_res()$R0, seir_agent_m_res()$peak_infected, seir_agent_m_res()$final_removed)
+      Metric = c("Basic Reproduction Number (R0)", "Peak Infected", "Final Removed", "Epidemic Duration (days)"),
+      Value = c(seir_agent_m_res()$R0, seir_agent_m_res()$peak_infected, seir_agent_m_res()$final_removed, seir_agent_m_res()$duration)
       )
   })
 }

@@ -1,0 +1,234 @@
+---
+title: "Outline of SIR Model Simulation"
+author: "Guan Chenxi (2530203015)"
+date: "`r Sys.Date()`"
+output: "html_document"
+---
+```{r setup, include=FALSE}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+source("sir_model.R")
+source("seir_model.R")
+source("seir_agent_model.R")
+source("seir_agent_muti_model.R")
+```
+
+# Introduction and Objectives
+## Research Background
+- The Significance of Infectious Disease Epidemiological Research: Guiding Public Health Decision-Making Through Patterns of Disease Transmission
+- Current Applications of Mathematical Modelling in Infectious Disease Forecasting and Control: The Core Value of SIR/SEIR Models
+- Real-world Challenges Posed by Pandemics Such as COVID-19 Highlight the Practical Need for Simulation Modelling
+
+## Research Objectives
+- Implement SIR model simulation to clarify state transition mechanisms for susceptible (S), infected (I), and recovered (R) individuals.
+- Analyse the impact of key parameters (α, β) on epidemic scale within the SIR model, validating the role of the Nα-β relationship in transmission dynamics.
+- Extend the SEIR model by incorporating reasonable assumptions aligned with COVID-19 transmission characteristics (incubation period, population density, containment measures, etc.) to simulate epidemic propagation within specific regions
+- Identify core parameters influencing epidemic outcomes through sensitivity analysis, exploring the correlation between intervention timing and effectiveness
+- Propose scientifically viable epidemic response recommendations based on simulation results
+
+# Methodology
+## Model Description
+### SIR Model Assumptions
+- The total population size N is fixed, with no population movements such as births, deaths, or migration.
+- Individuals are categorised into only three states: susceptible (S), infected (I), and removed (R). State transitions are irreversible.
+- α denotes the contact-infection rate (probability of infection per unit time following contact between susceptible and infected individuals), while β represents the removal rate (probability per unit time of infected individuals recovering or dying and transitioning to the removed state).
+- Initial epidemic state: S₀ = N - I₀ - R₀, with default values I₀ = 1 and R₀ = 0.
+
+### SEIR Model Assumptions
+- Newly exposed individuals (E) status: Infected but in the incubation period, not infectious
+- Incubation period parameter σ: Rate at which exposed individuals become infected (σ = 1 / average incubation period)
+- Regional settings: Specify total population and density distribution of target area (e.g., urban community with population density XX persons/km²)
+- Public health interventions: Includes adjustable scenarios such as isolation measures (isolation rate isolate_rate) and movement restrictions (inter-regional travel probability p_travel)
+- Initial state: E₀=0, I₀=1, R₀=0, S₀=N-E₀-I₀-R₀
+
+### Supplementary Assumptions for the Agent-Based SEIR Model
+- Individual movement rules: Employ random walk with fixed step size, where infection risk exists within the contact radius.
+- In the multi-region model, regional division follows a block_row×block_col grid pattern, with inter-region travel probability p_travel adhering to a uniform distribution.
+- Isolation mechanism: Infected individuals are transferred to designated isolation zones according to the isolation rate isolate_rate, ceasing all population contact during quarantine.
+
+## Model Principles and Core Formulas
+### SIR Model
+State transition relation: S → I → R
+$$
+S(t+1) = binom(S(t), (1- \alpha * I(t)))
+R(t+1) = R(t) + binom(I(t), \beta)
+I(t+1) = N + 1 - S(t+1) - R(t+1)
+$$
+
+### SEIR Model
+State transition relation: S → E → I → R  
+$$
+S(t+1) = binom(S(t), (1- \alpha * I(t)))
+E(t+1) = E(t) + binom(S(t), \alpha * I(t)) - binom(E(t), \sigma)
+I(t+1) = I(t) + binom(E(t), \sigma) - binom(I(t), \beta)
+R(t+1) = R(t) + binom(I(t), \beta)
+$$
+
+### Agent-Based SEIR Model
+- Contact transmission: By calculating distances between agents, susceptible individuals within the contact radius transition to exposed status with probability α.
+- State transition: Exposed individuals transition to infected status with probability σ; infected individuals transition to removed status with probability β.
+- Multi-region interaction: Agents move between regions with probability p_travel, triggering inter-regional transmission.
+
+## Simulation Process and Implementation Details
+###  Technical Framework and Tools
+Programming language: R
+Core packages: shiny (interactive UI), ggplot2 (plotting), gganimate/av (animation generation), dplyr/tidyr (data processing)
+
+### Simulation Procedure
+- Parameter configuration: Input population size N, model parameters (α, β, σ, etc.), simulation duration in days, intervention measure parameters.
+- Initial state initialisation: Call initial_sir()/initial_seir()/init_agents() to generate initial state data.
+- Time series generation: Generate time points for 0:days via time_values()
+- Simulation execution: Invoke simulate_sir()/simulate_seir()/simulate_seir_agents() to perform state transition calculations.
+- Result output: Generate time-series data (S/I/R/E over time), key metrics (R₀, peak infections, final removed population) and animated files.
+- Sensitivity analysis: With other parameters held constant, sequentially adjust the target parameter (α, β, σ, isolation rate, etc.), repeating the aforementioned steps.
+
+### Definition of Key Indicators
+- Basic reproduction number R₀: The average number of susceptible individuals infected by each infected person during the initial phase of an outbreak
+- Peak number of infected individuals (peak_infected): The maximum number of infected individuals during the simulation period and the corresponding time
+- Final number removed: The total number of individuals recovered or deceased by the end of the simulation (reflecting the ultimate scope of the outbreak)
+- Duration of the outbreak: The total number of days from the emergence of the first infected individual until the number of infected individuals drops to zero
+
+# Simulation Results
+## SIR Model Simulation Results
+### Comparison of different β values (β=0.1, 0.2, 0.3, 0.4) when α=0.0005 is fixed
+
+```{r}
+num <- 1000
+num_infected <- 1
+num_recovered <- 0
+days <- 160
+
+alpha <- 0.0005
+beta_values <- c(0.1, 0.2, 0.3, 0.4)
+
+metric <- data.frame(
+    Beta = numeric(),
+    R0 = numeric(),
+    Peak_Infected = numeric(),
+    Final_Removed = numeric(),
+    Duration = numeric()
+)
+
+all_sim_data <- data.frame()
+
+for (beta in beta_values) {
+  initial_values <- initial_sir(N = num, I0 = num_infected, R0 = num_recovered)
+  times <- time_values(days = days)
+  params <- parameters_sir(alpha = alpha, beta = beta)
+  sir_result <- simulate_sir(initial_values, times, params)
+
+  temp_data <- sir_result$sim_data
+  temp_data$Beta <- paste0("β = ", beta)
+  all_sim_data <- rbind(all_sim_data, temp_data)
+
+  metric <- rbind(metric, data.frame(
+    Beta = beta,
+    R0 = sir_result$R0,
+    Peak_Infected = sir_result$peak_infected,
+    Final_Removed = sir_result$final_removed,
+    Duration = sir_result$duration
+  ))
+}
+
+knitr::kable(metric, caption = "SIR Model Metrics for Different Beta Values (Alpha=0.0005)")
+```
+
+```{r}
+# Plotting Infected Population Over Time for Different Beta Values
+ggplot(all_sim_data, aes(x = time, y = I, color = Beta)) +
+  geom_line(size = 1.2) +
+  labs(x = "Time (days)", 
+       y = "Number of Infected Individuals", 
+       color = "Beta Value",
+       title = "Infected Population Over Time for Different Beta Values") +
+  theme_minimal() +
+  theme(legend.position = "right")
+```
+
+As β increases, the time of pandemic termination is brought forward.
+
+### Analysis of the Impact of α and β on the Scale of the Epidemic
+```{r}
+alpha_values <- c(0.0001, 0.0002, 0.0003)
+beta_values <- c(0.3, 0.2, 0.1)
+
+sensitivity_results <- data.frame(
+    Alpha = numeric(),
+    Beta = numeric(),
+    R0 = numeric(),
+    Peak_Infected = numeric(),
+    Final_Removed = numeric(),
+    Duration = numeric()
+)
+
+for (alpha in alpha_values) {
+  for (beta in beta_values) {
+    initial_values <- initial_sir(N = num, I0 = num_infected, R0 = num_recovered)
+    times <- time_values(days = days)
+    params <- parameters_sir(alpha = alpha, beta = beta)
+    sir_result <- simulate_sir(initial_values, times, params)
+
+    sensitivity_results <- rbind(sensitivity_results, data.frame(
+      Alpha = alpha,
+      Beta = beta,
+      R0 = sir_result$R0,
+      Peak_Infected = sir_result$peak_infected,
+      Final_Removed = sir_result$final_removed,
+      Duration = sir_result$duration
+    ))
+  }
+}
+
+knitr::kable(sensitivity_results, caption = "SIR Model Sensitivity Analysis Results for Different Alpha and Beta Values")
+```
+
+```{r}
+# Plotting Heatmap for Peak Infected
+sensitivity_results %>%
+  ggplot(aes(x = factor(Alpha), y = factor(Beta), fill = Peak_Infected)) +
+  geom_tile() +
+  scale_fill_gradient(low = "white", high = "red") +
+  labs(x = "Alpha (α)", y = "Beta (β)", fill = "Peak Infected",
+       title = "Heatmap of Peak Infected for Different Alpha and Beta Values") +
+  theme_minimal()
+```
+
+Sensitivity analysis results indicate that as the contact infection rate α increases and the removal rate β decreases, the peak number of infected individuals rises significantly, suggesting an expansion in the epidemic's scale. This trend aligns with theoretical understanding: a higher contact infection rate (α) leads to increased infections, while a lower removal rate (β) prolongs the infectious period. Together, these factors contribute to the widening scope of disease transmission.
+
+## SEIR Model Simulation Results
+### Baseline Simulation Results
+```{r}
+initial_values <- initial_seir(N = num, E0 = 0, I0 = num_infected, R0 = num_recovered)
+parameters <- parameters_seir(alpha = 0.0004, beta = 0.1, sigma = 0.25)
+times <- time_values(days = days)
+seir_result <- simulate_seir(initial_values, times, parameters)
+metric <- data.frame(
+    R0 = numeric(),
+    Peak_Infected = numeric(),
+    Final_Removed = numeric(),
+    Duration = numeric()
+)
+
+metric <- rbind(metric, data.frame(
+    R0 = seir_result$R0,
+    Peak_Infected = seir_result$peak_infected,
+    Final_Removed = seir_result$final_removed,
+    Duration = seir_result$duration
+))
+
+knitr::kable(metric, caption = "SEIR Model Baseline Simulation Metrics")
+```
+
+```{r}
+p <- ggplot(seir_result$sim_data, aes(x = time)) +
+    geom_line(aes(y = S, color = "Susceptible"), size = 1) +
+    geom_line(aes(y = E, color = "Exposed"), size = 1) +
+    geom_line(aes(y = I, color = "Infected"), size = 1) +
+    geom_line(aes(y = R, color = "Recovered"), size = 1) +
+    labs(x = "Time (days)", y = "Number of Individuals", color = "Compartment",
+         title = "SEIR Model Simulation Over Time During COVID-19") +
+    theme_minimal() +
+    theme(legend.position = "right")
+print(p)
+```

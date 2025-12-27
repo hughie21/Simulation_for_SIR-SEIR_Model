@@ -11,7 +11,7 @@
 - [seir_agent_model.R](seir_agent_model.R): Single-region Agent-Based SEIR.
 - [seir_agent_muti_model.R](seir_agent_muti_model.R): Multi-region Agent-Based SEIR.
 - [seir_utils.R](seir_utils.R): General utilities for Agent models.
-- [report.rmd](report.rmd): SIR model-based report template.
+- [outline.rmd](report.rmd): Outline of the report, including the drawing procedures for certain figures appearing in the report.
 - [run.bat](run.bat): Windows one-click launch script.
 - `www/`: Directory for generated MP4 animations.
 

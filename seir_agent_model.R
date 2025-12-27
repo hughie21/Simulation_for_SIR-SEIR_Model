@@ -125,7 +125,7 @@ simulate_seir_agents <- function(
     sigma,
     beta,
     days,
-    concentration = 1,
+    concentration = 2,
     p.concentration = 0,
     isolate = FALSE,
     isolate_rate = 0.0
@@ -163,42 +163,21 @@ simulate_seir_agents <- function(
 
     agent_all_time <- bind_rows(agent_time_series)
     peak_infected <- max(results$I)
+    duration <- max(which(results$I > 0))  # duration until no infected individuals
     final_removed <- results$R[days+1]
     
     initial_infected_ids <- agent_all_time %>%
         filter(time == 0, status == "I") %>%
         pull(id)
-    
-    get_all_secondary <- function(initial_ids, all_agents) {
-        infected_ids <- initial_ids
-        new_infected <- TRUE
-        while (new_infected) {
-            next_infected <- all_agents %>%
-                filter(infected_by %in% infected_ids, 
-                       !id %in% infected_ids,  # exclude already counted
-                       status %in% c("E", "I", "R")) %>%  # all infected statuses
-                pull(id)
-            if (length(next_infected) == 0) {
-                new_infected <- FALSE
-            } else {
-                infected_ids <- c(infected_ids, next_infected)
-            }
-        }
-        return(setdiff(infected_ids, initial_ids))
-    }
+    R0_realized <- calculate_R0(agent_all_time, initial_infected_ids)
 
-    all_secondary_ids <- get_all_secondary(initial_infected_ids, agent_all_time)
-    total_secondary <- length(all_secondary_ids)
-
-    R0_realized <- ifelse(length(initial_infected_ids) > 0,
-                          total_secondary / length(initial_infected_ids),
-                          NA)
     return(list(
         sim_data = results,
         peak_infected = peak_infected,
         final_removed = final_removed,
         final_agents = agents,
         agent_all_time = agent_all_time,
-        R0 = R0_realized
+        R0 = R0_realized,
+        duration = duration
     ))
 }

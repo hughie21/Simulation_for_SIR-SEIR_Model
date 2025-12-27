@@ -1,5 +1,8 @@
 # General Method for SEIR Model
 
+library(dplyr)
+library(tidyr)
+
 #' @title Contact Exposure
 #' @description This function updates the status of susceptible agents based on proximity to infected agents.
 #' @param agents Data frame of agents with status and positions
@@ -80,4 +83,39 @@ isolate_agents <- function(agents, isolate_rate, area_size) {
         agents$isolation[agents$id %in% isolate_ids] <- TRUE
     }
     return(agents)
+}
+
+#' @title Calculate Realized R0
+#' @description This function calculates the realized basic reproduction number (R0) from the infection history of agents.
+#' @param agent_all_time Data frame of agents with infection history (including infected_by)
+#' @param init_infected_ids Vector of initial infected agent IDs
+#' @return Realized R0 value
+#' @export
+calculate_R0 <- function(agent_all_time, init_infected_ids) {
+    infection_edges <- agent_all_time %>%
+        filter(!is.na(infected_by), infected_by != 0) %>%  # 排除初始感染者（infected_by=0）
+        distinct(id, infected_by) %>%
+        mutate(generation = NA_integer_)
+    
+    infection_edges$generation[infection_edges$infected_by %in% init_infected_ids] <- 1
+
+    max_gen <- 1
+    while (any(is.na(infection_edges$generation))) {
+        current_gen <- infection_edges %>% filter(generation == max_gen) %>% pull(id)
+        if (length(current_gen) == 0) break
+        infection_edges$generation[infection_edges$infected_by %in% current_gen] <- max_gen + 1
+        max_gen <- max_gen + 1
+    }
+
+    infector_counts <- infection_edges %>%
+        count(infected_by, name = "secondary_cases")
+    
+    all_infectors <- c(init_infected_ids, infector_counts$infected_by) %>% unique()
+
+    all_infector_counts <- data.frame(infected_by = all_infectors) %>%
+        left_join(infector_counts, by = "infected_by") %>%
+        mutate(secondary_cases = replace_na(secondary_cases, 0))
+
+    R0_realized <- mean(all_infector_counts$secondary_cases)
+    return(R0_realized)
 }

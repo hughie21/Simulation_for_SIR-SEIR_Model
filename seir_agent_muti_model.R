@@ -70,7 +70,7 @@ init_playground <- function(pop_size, area_size, block_row, block_col) {
 #' @param block_col Number of block columns
 #' @return A data frame containing initial agent information
 #' @export
-init_agents <- function(pop_size, init_infected, area_size, block_row, block_col) {
+init_agents_m <- function(pop_size, init_infected, area_size, block_row, block_col) {
     playground <- init_playground(pop_size, area_size, block_row, block_col)
 
     r_idx <- find_position_row(playground$initial_block, block_col)
@@ -104,7 +104,7 @@ init_agents <- function(pop_size, init_infected, area_size, block_row, block_col
 #' @param p_travel Probability of an agent traveling to another block
 #' @return Updated data frame of agents with new positions
 #' @export
-random_walk <- function(agents, playground, area_size, step_size, p_travel) {
+random_walk_m <- function(agents, playground, area_size, step_size, p_travel) {
     move_mask <- !agents$isolation
 
     # determine which agents will travel to another block
@@ -177,7 +177,7 @@ simulate_seir_agents_m <- function(
 ) {
     set.seed(123)
 
-    init_set <- init_agents(pop_size, init_infected, area_size, block_row, block_col)
+    init_set <- init_agents_m(pop_size, init_infected, area_size, block_row, block_col)
 
     agents <- init_set$agents
     playground <- init_set$playground
@@ -193,7 +193,7 @@ simulate_seir_agents_m <- function(
     results[1, c("S", "E", "I", "R")] <- table(factor(agents$status, levels = c("S", "E", "I", "R")))
 
     for (t in 1:days) {
-        agents <- random_walk(agents, playground, area_size, step_size, p_travel)
+        agents <- random_walk_m(agents, playground, area_size, step_size, p_travel)
 
         agents <- contact_exposure(agents, contact_radius, alpha)
 
@@ -217,30 +217,9 @@ simulate_seir_agents_m <- function(
         filter(time == 0, status == "I") %>%
         pull(id)
 
-    get_all_secondary <- function(initial_ids, all_agents) {
-        infected_ids <- initial_ids
-        new_infected <- TRUE
-        while (new_infected) {
-            next_infected <- all_agents %>%
-                filter(infected_by %in% infected_ids, 
-                       !id %in% infected_ids,  # exclude already counted
-                       status %in% c("E", "I", "R")) %>%  # all infected statuses
-                pull(id)
-            if (length(next_infected) == 0) {
-                new_infected <- FALSE
-            } else {
-                infected_ids <- c(infected_ids, next_infected)
-            }
-        }
-        return(setdiff(infected_ids, initial_ids))
-    }
+    duration <- max(which(results$I > 0))  # duration until no infected individuals
 
-    all_secondary_ids <- get_all_secondary(initial_infected_ids, agent_all_time)
-    total_secondary <- length(all_secondary_ids)
-
-    R0_realized <- ifelse(length(initial_infected_ids) > 0,
-                          total_secondary / length(initial_infected_ids),
-                          NA)
+    R0_realized <- calculate_R0(agent_all_time, initial_infected_ids)
     
     return(list(
         sim_data = results,
@@ -249,7 +228,8 @@ simulate_seir_agents_m <- function(
         final_agents = agents,
         agent_all_time = agent_all_time,
         R0 = R0_realized,
-        playground = playground
+        playground = playground,
+        duration = duration
     ))
 }
 

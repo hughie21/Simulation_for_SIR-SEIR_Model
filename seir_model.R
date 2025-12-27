@@ -70,28 +70,28 @@ simulate_seir <- function(initial_values, times, params) {
     I[1] <- initial_values$I
     R[1] <- initial_values$R
 
+    N <- S[1] + I[1] + R[1] + E[1]
+
     alpha <- params$alpha
     beta <- params$beta
     sigma <- params$sigma
 
-    R0 <- (alpha / beta) * (1/sigma) # Basic reproduction number
+    R0 <- (N * alpha) / beta # Basic reproduction number
 
-    set.seed(123)
+    # set.seed(123)
 
     for (t in 2:length(times)) {
         N_t <- S[t-1] + E[t-1] + I[t-1] + R[t-1]
         if (N_t == 0) break
 
-        prob_expose <- 1 - exp(-alpha * I[t-1] / N_t) # Probability of exposure
+        prob_expose <- 1 - (1 - alpha) ^ I[t-1] # Probability of exposure
         new_exposed <- rbinom(1, size = S[t-1], prob = prob_expose)
         new_exposed <- min(new_exposed, S[t-1]) # Ensure we don't expose more than susceptible
 
-        prob_infect <- 1 - exp(-beta)
-        new_infected <- rbinom(1, size = E[t-1], prob = prob_infect)
+        new_infected <- rbinom(1, size = E[t-1], prob = sigma)
         new_infected <- min(new_infected, E[t-1]) # Ensure we don't infect more than exposed
 
-        prob_recover <- 1 - exp(-sigma)
-        new_recovered <- rbinom(1, size = I[t-1], prob = prob_recover)
+        new_recovered <- rbinom(1, size = I[t-1], prob = beta)
         new_recovered <- min(new_recovered, I[t-1]) # Ensure we don't recover more than infected
 
 
@@ -103,6 +103,10 @@ simulate_seir <- function(initial_values, times, params) {
 
     peak_infected <- max(I)
     final_removed <- R[length(R)]
+    duration <- which(I == 0)[1] - 1
+    if (is.na(duration)) {
+        duration <- length(times) - 1
+    }
     sim_data <- data.frame(time = times, S = S, E = E, I = I, R = R)
-    return(list(sim_data = sim_data, R0 = R0, peak_infected = peak_infected, final_removed = final_removed))
+    return(list(sim_data = sim_data, R0 = R0, peak_infected = peak_infected, final_removed = final_removed, duration = duration))
 }
