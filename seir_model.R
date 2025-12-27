@@ -1,3 +1,6 @@
+library(ggplot2)
+library(dplyr)
+library(tidyr)
 # SEIR model simulation functions
 # S: Number of susceptible individuals
 # E: Number of exposed individuals

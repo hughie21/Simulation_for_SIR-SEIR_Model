@@ -1,10 +1,9 @@
-library(ggplot2)
-library(reshape2)
-library(gganimate)
 library(dplyr)
 library(tidyr)
 
-# SEIR model simulation functions
+source("seir_utils.R")
+
+# SEIR model simulation functions (Single Block)
 # S: Number of susceptible individuals
 # E: Number of exposed individuals
 # I: Number of infected individuals
@@ -18,17 +17,19 @@ library(tidyr)
 #' @param pop_size Total population
 #' @param init_infected Initial number of infected individuals
 #' @param area_size Initial area size for agent placement
-#' @export 
 init_agents <- function(pop_size, init_infected, area_size) {
     agents <- data.frame(
         id = 1:pop_size,
         status = rep("S", pop_size),  # initialize all agents to susceptible
         x = runif(pop_size, 0, area_size),  # randomized the initial positions
-        y = runif(pop_size, 0, area_size)
+        y = runif(pop_size, 0, area_size),
+        isolation = rep(FALSE, pop_size), # initialize all agents to not isolated
+        infected_by = rep(NA, pop_size)  # track who infected whom
     )
     init_inf_ids <- sample(agents$id, init_infected)
 
     agents$status[agents$id %in% init_inf_ids] <- "I"
+    agents$infected_by[agents$status == "I"] <- 0  # initially infected by "0" (not by any agent)
 
     return(agents)
 }
@@ -38,72 +39,60 @@ init_agents <- function(pop_size, init_infected, area_size) {
 #' @param agents Data frame of agents with x and y positions
 #' @param area_size Size of the area (to limit positions)
 #' @param step_size Maximum step size for movement
+#' @param concentration Concentration factor for agents practicing concentration. The larger the concentration radius, the smaller the concentration radius
+#' @param p.concentration Proportion of agents practicing concentration. The larger the center, the more central points there are
 #' @return Updated data frame of agents with new positions
 #' 
 #' @export
-random_walk <- function(agents, area_size, step_size, social_distancing = 1, p.social_distancing = 0) {
-    agents$x <- agents$x + rnorm(nrow(agents), 0, step_size)
-    agents$y <- agents$y + rnorm(nrow(agents), 0, step_size)
+random_walk <- function(agents, area_size, step_size, concentration = 5, p.concentration = 0) {
+    move_mask <- !agents$isolation
     
-    # limit the position at 0 ~ area_size
-    agents$x <- pmax(pmin(agents$x, area_size), 0)
-    agents$y <- pmax(pmin(agents$y, area_size), 0)
+    agents$x[move_mask] <- agents$x[move_mask] + rnorm(sum(move_mask), 0, step_size)
+    agents$y[move_mask] <- agents$y[move_mask] + rnorm(sum(move_mask), 0, step_size)
+    if (p.concentration > 0 && concentration > 0) {
+        n_conc <- round(sum(move_mask) * p.concentration)
+        if (n_conc > 0) {
+            conc_ids <- sample(agents$id[move_mask], size = n_conc, replace = FALSE)
+            for (id_i in conc_ids) {
+                idx_i <- which(agents$id == id_i)
+                x_i <- agents$x[idx_i]
+                y_i <- agents$y[idx_i]
 
-    return(agents)
-}
+                other_idx <- which(agents$id != id_i)
+                if (length(other_idx) == 0) next
 
-#' @title Contact Exposure
-#' @description This function updates the status of susceptible agents based on proximity to infected agents.
-#' @param agents Data frame of agents with status and positions
-#' @param contact_radius Distance threshold for exposure
-#' @param alpha Transmission rate
-#' @return Updated data frame of agents with new statuses
-#' @export
-contact_exposure <- function(agents, contact_radius, alpha) {
-    s_agents <- agents[agents$status == "S", ]
-    i_agents <- agents[agents$status == "I", ]
+                dx <- agents$x[other_idx] - x_i
+                dy <- agents$y[other_idx] - y_i
+                distances <- sqrt(dx^2 + dy^2)
 
-    if (nrow(s_agents) == 0 || nrow(i_agents) == 0) {
-        return(agents)
-    }
+                close_idx <- which(distances > 0 & distances < concentration)
+                if (length(close_idx) == 0) next
 
-    for (s_id in s_agents$id) {
-        s_x = agents$x[agents$id == s_id]
-        s_y = agents$y[agents$id == s_id]
+                dx_close <- dx[close_idx]
+                dy_close <- dy[close_idx]
+                dist_close <- distances[close_idx]
 
-        distances <- sqrt((i_agents$x - s_x)^2 + (i_agents$y - s_y)^2)
+                unit_dx <- dx_close / dist_close
+                unit_dy <- dy_close / dist_close
 
-        if (any(distances <= contact_radius)) {
-            if (runif(1) <= alpha) {
-                agents$status[agents$id == s_id] <- "E"
+                repel_strength <- (concentration - dist_close) / concentration * step_size * 0.5
+                total_repel_x <- sum(unit_dx * repel_strength)
+                total_repel_y <- sum(unit_dy * repel_strength)
+
+                agents$x[idx_i] <- agents$x[idx_i] + total_repel_x
+                agents$y[idx_i] <- agents$y[idx_i] + total_repel_y
             }
         }
     }
 
-    return(agents)
-}
-
-#' @title Status Transition
-#' @description This function updates the status of exposed and infected agents based on transition probabilities.
-#' @param agents Data frame of agents with status
-#' @param sigma Rate of progression from exposed to infected
-#' @param beta Recovery rate
-#' @return Updated data frame of agents with new statuses
-#' @export
-status_transition <- function(agents, sigma, beta) {
-    e_ids <- agents$id[agents$status == "E"]
-
-    for (e_id in e_ids) {
-        if (runif(1) <= sigma) {
-        agents$status[agents$id == e_id] <- "I"
-        }
+    # limit the position at 0 ~ area_size
+    if (any(move_mask)) {
+        agents$x[move_mask] <- pmax(pmin(agents$x[move_mask], area_size), 0)
+        agents$y[move_mask] <- pmax(pmin(agents$y[move_mask], area_size), 0)
     }
-
-    i_ids <- agents$id[agents$status == "I"]
-    for (i_id in i_ids) {
-        if (runif(1) <= beta) {
-        agents$status[agents$id == i_id] <- "R"
-        }
+    if (any(!move_mask)) {
+        agents$x[!move_mask] <- pmax(pmin(agents$x[!move_mask], area_size + 5), 0)
+        agents$y[!move_mask] <- pmax(pmin(agents$y[!move_mask], area_size + 5), 0)
     }
 
     return(agents)
@@ -120,20 +109,26 @@ status_transition <- function(agents, sigma, beta) {
 #' @param sigma Rate of progression from exposed to infected
 #' @param beta Recovery rate
 #' @param days Number of days to simulate
+#' @param concentration Concentration factor for agents practicing concentration.
+#' @param p.concentration Proportion of agents practicing concentration.
+#' @param isolate Boolean indicating whether to isolate infected agents
+#' @param isolate_rate Proportion of infected agents to isolate
 #' @return A list containing simulation data and key metrics
 #' @export
 simulate_seir_agents <- function(
     pop_size,
     init_infected,
-    area_size,
-    step_size,
+    area_size = 100,
+    step_size = 1,
     contact_radius,
     alpha,
     sigma,
     beta,
     days,
-    social_distancing = 1,
-    p.social_distancing = 0
+    concentration = 1,
+    p.concentration = 0,
+    isolate = FALSE,
+    isolate_rate = 0.0
 ) {
     set.seed(123)
 
@@ -150,88 +145,60 @@ simulate_seir_agents <- function(
     results[1, c("S", "E", "I", "R")] <- table(factor(agents$status, levels = c("S", "E", "I", "R")))
 
     for (t in 1:days) {
-        agents <- random_walk(agents, area_size, step_size, social_distancing, p.social_distancing)
+        agents <- random_walk(agents, area_size, step_size, concentration, p.concentration)
 
         agents <- contact_exposure(agents, contact_radius, alpha)
 
         agents <- status_transition(agents, sigma, beta)
+        
+        if (isolate) {
+            agents <- isolate_agents(agents, isolate_rate, area_size)
+        }
 
         agent_time_series[[t+1]] <- agents %>% mutate(time = t)
-        
+
         status_counts <- table(factor(agents$status, levels = c("S", "E", "I", "R")))
-        results[t+1, c("S", "E", "I", "R")] <- status_counts   
+        results[t+1, c("S", "E", "I", "R")] <- status_counts
     }
 
     agent_all_time <- bind_rows(agent_time_series)
     peak_infected <- max(results$I)
     final_removed <- results$R[days+1]
+    
+    initial_infected_ids <- agent_all_time %>%
+        filter(time == 0, status == "I") %>%
+        pull(id)
+    
+    get_all_secondary <- function(initial_ids, all_agents) {
+        infected_ids <- initial_ids
+        new_infected <- TRUE
+        while (new_infected) {
+            next_infected <- all_agents %>%
+                filter(infected_by %in% infected_ids, 
+                       !id %in% infected_ids,  # exclude already counted
+                       status %in% c("E", "I", "R")) %>%  # all infected statuses
+                pull(id)
+            if (length(next_infected) == 0) {
+                new_infected <- FALSE
+            } else {
+                infected_ids <- c(infected_ids, next_infected)
+            }
+        }
+        return(setdiff(infected_ids, initial_ids))
+    }
 
+    all_secondary_ids <- get_all_secondary(initial_infected_ids, agent_all_time)
+    total_secondary <- length(all_secondary_ids)
+
+    R0_realized <- ifelse(length(initial_infected_ids) > 0,
+                          total_secondary / length(initial_infected_ids),
+                          NA)
     return(list(
         sim_data = results,
         peak_infected = peak_infected,
         final_removed = final_removed,
         final_agents = agents,
-        agent_all_time = agent_all_time
+        agent_all_time = agent_all_time,
+        R0 = R0_realized
     ))
 }
-
-sim_result <- simulate_seir_agents(
-  pop_size = 1000,
-  init_infected = 10,
-  area_size = 100,
-  step_size = 1,
-  contact_radius = 4,
-  alpha = 0.5,
-  sigma = 0.2,
-  beta = 1/7,
-  days = 360,
-  center = TRUE,
-  p.walkCenter = 0.3
-)
-
-head(sim_result$sim_data, 10)
-
-cat("Peak infeated: ", sim_result$peak_infected, "\n")
-cat("Final cured: ", sim_result$final_removed, "\n")
-
-plot_data <-sim_result$agent_all_time %>% filter(time <= 100)
-
-p <- ggplot(plot_data, aes(x = x, y = y, color = status)) +
-    # 散点：大小适中，轻微透明（避免点重叠）
-  geom_point(size = 1.5, alpha = 0.8) +
-  # 颜色设置（S:蓝, E:橙, I:红, R:绿）
-  scale_color_manual(
-    values = c("S" = "#1f77b4", "E" = "#ff7f0e", "I" = "#d62728", "R" = "#2ca02c"),
-    labels = c("易感者", "暴露者", "感染者", "治愈者")
-  ) +
-  # 坐标轴限制（与模拟区域一致）
-  xlim(0, 100) +
-  ylim(0, 100) +
-  # 标题和标签（中文适配）
-  labs(
-    x = "X坐标", y = "Y坐标",
-    color = "个体状态",
-    title = "SEIR模型个体随机游走动态模拟",
-    subtitle = "时间步: {frame_time} 天" # 动画帧标题（显示当前时间）
-  ) +
-  # 主题优化
-  theme_minimal() +
-  theme(
-    plot.title = element_text(size = 16, hjust = 0.5),
-    plot.subtitle = element_text(size = 14, hjust = 0.5),
-    legend.position = "bottom"
-  ) +
-  # 动画设置（核心）
-  transition_time(time) + # 按time列切换帧
-  ease_aes("linear")     # 过渡效果（线性）
-
-animate(
-  p,
-  nframes = 100,        # 帧数（与天数一致）
-  fps = 10,             # 每秒帧数（越大越快）
-  width = 800,          # 宽度
-  height = 600,         # 高度
-  renderer = gifski_renderer() # 输出GIF格式
-)
-
-anim_save("seir_agent_animation_2.gif", animation = last_animation())
